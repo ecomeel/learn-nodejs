@@ -3,6 +3,7 @@ export interface Note {
   title: string;
   content: string;
   createdAt: Date;
+  completed: boolean;
 }
 
 export type CreateNote = Omit<Note, 'id' | 'createdAt'>
@@ -12,7 +13,8 @@ export const notes: Note[] = [
     id: 0,
     title: "Купить",
     content: "Купить воды",
-    createdAt: new Date()
+    createdAt: new Date(),
+    completed: false,
   }
 ];
 

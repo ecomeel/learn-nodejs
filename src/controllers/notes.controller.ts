@@ -1,24 +1,44 @@
 import type { Request, Response } from "express"
-import { 
-  type CreateNote, 
-  generateId, 
-  notes, 
-} from "../models/note.model.ts"
+import { type CreateNote } from "../models/note.model.ts"
+import { noteService } from "../services/note.service.ts"
 
-export const getNotes = (req: Request, res: Response) => {
-  res.json(notes)
+interface Pagination {
+  page: string;
+  limit: string;
 }
 
-export const getNoteById = (req: Request, res: Response) => {
-  const id = +req.params.id;
+export const getNotes = (
+  req: Request<{}, {}, {}, {
+    completed?: string,
+    page?: string,
+    limit?: string,
+  }>,
+  res: Response
+) => {
+  const completed = req.query.completed;
+  const page = +(req.query.page || 1);
+  const limit = +(req.query.limit || 1);
 
-  const foundNote = notes.find((note) => note.id === id);
 
-  if (!foundNote) {
-    res.status(404).send("Заметка не найдена")
+  if (completed) {
+    res.json(noteService.getNotesWithCompleteFilter(completed, page, limit))
   }
 
-  res.json(foundNote)
+  res.json(noteService.getAllNotes(page, limit))
+}
+
+export const getNoteById = (
+  req: Request<{ complete: boolean }>,
+  res: Response
+) => {
+  const id = +req.params.id;
+
+  try {
+    const note = noteService.getNoteById(id);
+    res.json(note)
+  } catch (err: any) {
+    res.status(400).json({ message: err.message })
+  }
 }
 
 export const createNote = (
@@ -27,13 +47,12 @@ export const createNote = (
 ) => {
   const body = req.body;
 
-  notes.push({
-    ...body,
-    id: generateId(),
-    createdAt: new Date(),
-  })
-
-  res.status(201).send("Заметка добавлена")
+  try {
+    noteService.addNote(body)
+    res.status(201).send("Заметка добавлена")
+  } catch (err: any) {
+    res.status(400).json({ message: err.message })
+  }
 }
 
 export const updateNote = (
@@ -43,18 +62,12 @@ export const updateNote = (
   const body = req.body;
   const noteId = +req.params.id;
 
-  const foundNoteIdx = notes.findIndex((note) => note.id === noteId);
-
-  if (foundNoteIdx === -1) {
-    res.status(404).send("Заметка не найдена")
+  try {
+    noteService.changeNote(noteId, body);
+    res.send("Заметка обновлена")
+  } catch (err: any) {
+    res.status(404).json({ message: err.message })
   }
-
-  notes[foundNoteIdx] = {
-    ...notes[foundNoteIdx],
-    ...body,
-  }
-
-  res.send("Заметка обновлена")
 }
 
 export const deleteNote = (
@@ -63,13 +76,24 @@ export const deleteNote = (
 ) => {
   const noteId = +req.params.id;
 
-  const foundNoteIdx = notes.findIndex((note) => note.id === noteId);
-
-  if (foundNoteIdx === -1) {
-    res.status(404).send("Заметка не найдена")
+  try {
+    noteService.removeNote(noteId);
+    res.send("Заметка успешно удалена")
+  } catch (err: any) {
+    res.status(400).json({ message: err.message })
   }
+}
 
-  delete notes[foundNoteIdx]
+export const patchNote = (
+  req: Request<{ id: string }>,
+  res: Response
+) => {
+  const noteId = +req.params.id
 
-  res.send("Заметка успешно удалена")
+  try {
+    noteService.completeNote(noteId);
+    res.send("Заметка помечена выполненной")
+  } catch(err: any) {
+    res.status(400).json({ message: err.message })
+  }
 }
